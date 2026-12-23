@@ -69,10 +69,6 @@ Para gerar e instalar o APK de depuração no Windows PowerShell:
 
 O APK fica em `app/build/outputs/apk/debug/app-debug.apk`. Para Linux/macOS, use `./gradlew assembleDebug` e `./gradlew installDebug`.
 
-## Repositório público
-
-O repositório deste app é [Guilherme-sta/Explore_Teresina](https://github.com/Guilherme-sta/Explore_Teresina). Use o endereço público do repositório como o link do app Android na submissão. GitHub Pages não é necessário.
-
 Não envie `local.properties`, arquivos de assinatura, senhas ou chaves privadas. Um clone precisa configurar Firebase e Maps com projetos próprios para ativar esses serviços.
 
 ## Documentação do projeto
