@@ -1,108 +1,82 @@
-# Explore Teresina — Android Kotlin
+# Explore Teresina
 
-App Android nativo para explorar locais turísticos de Teresina (PI), iniciado a partir da versão Flutter/Dart original mantida no diretório `../trabalho_final_pdm`.
+Aplicativo Android nativo em Kotlin para conhecer pontos turísticos, culturais e de lazer de Teresina (PI). A interface usa Jetpack Compose e organiza o catálogo em busca, categorias, destaques, detalhes, mapa, locais salvos e perfil.
 
-## O que está implementado
+## Funcionalidades
 
-- Interface nativa em Kotlin com Jetpack Compose e tema roxo do projeto original.
-- Exploração de locais demonstrativos, busca por nome/endereço e filtro por categoria.
-- Detalhes com endereço, horário, preço, favorito e atalho para direções no Google Maps.
-- Cadastro, login e redefinição de senha por e-mail, além de login Google com Credential Manager.
-- Catálogo que combina os locais demonstrativos com documentos ativos do Firestore.
-- Favoritos sincronizados com a subcoleção da conta autenticada.
-- Mapa Google Maps nativo com marcadores, quando há chave; sem chave, tela informa como configurar e mantém lista de locais utilizável.
-- Perfil básico da conta Firebase, com e-mail, nome, quantidade de favoritos e saída da conta.
-
-O onboarding e a edição detalhada do perfil original ainda não foram migrados.
+- Boas-vindas em três páginas na primeira abertura.
+- Cadastro, login e recuperação de senha por e-mail, além de login com Google.
+- Catálogo de 21 locais de demonstração, combinado com os locais ativos do Firestore.
+- Busca por nome, endereço ou categoria e filtros por categoria.
+- Detalhes com horários, custo de entrada, endereço, favorito e mapa interno do local.
+- “Como chegar” abre as rotas no Google Maps externo.
+- Mapa com filtros, visualização normal/satélite, localização atual e pins personalizados por categoria.
+- Perfil com nome, descrição, local favorito e foto da galeria ou câmera.
+- Favoritos, perfil e catálogo sincronizados com o Firebase.
 
 ## Requisitos
 
-- Android Studio atual com Android SDK Platform 36, Platform Tools e Build Tools instalados.
-- JDK 17 (o Android Studio pode usar o JBR embutido).
-- Emulador Android API 24+ ou dispositivo físico com depuração USB.
-- Internet para baixar dependências Gradle e usar os tiles do Google Maps.
+- Android Studio com Android SDK Platform 36 e Platform Tools.
+- JDK 21. No Android Studio, selecione o JBR 21 em **Settings → Build, Execution, Deployment → Build Tools → Gradle → Gradle JDK**.
+- Emulador Android API 24+ ou celular Android com depuração USB.
+- Acesso à internet para sincronizar Gradle, autenticar e carregar mapas.
 
-## Abrir e executar
+## Configuração local
 
-1. Abra o Android Studio e escolha **Open**; selecione esta pasta (`Explore_Teresina_Kotlin`).
-2. Aguarde a sincronização do Gradle e aceite instalar SDK/build tools se solicitado.
-3. (Opcional) configure o Google Maps conforme a seção abaixo.
-4. Selecione um emulador ou conecte um aparelho com depuração USB e pressione **Run**.
+### Firebase
 
-No Windows PowerShell, também é possível compilar a partir desta pasta:
+O app usa Firebase Authentication e Cloud Firestore. Configure um projeto Firebase seu:
 
-```powershell
-./gradlew.bat assembleDebug
-```
+1. Registre o app Android com o pacote `br.edu.ifpi.exploreteresina`.
+2. Ative **Authentication → Sign-in method → Email/Password** e **Google**.
+3. Execute `./gradlew.bat signingReport` e cadastre a SHA-1 de debug no Firebase.
+4. Baixe o `google-services.json` do seu projeto e substitua `app/google-services.json`.
+5. Crie o Firestore. As regras devem permitir que a conta autenticada acesse apenas `users/{uid}` e suas subcoleções. O catálogo `tourist_spots` é lido publicamente e não recebe gravações pelo app.
 
-APK debug: `app/build/outputs/apk/debug/app-debug.apk`. Instalação com dispositivo conectado:
+O app usa `users/{uid}` para perfil e `users/{uid}/favorites/{spotId}` para favoritos. Não coloque chaves privadas, contas de serviço ou credenciais administrativas no repositório.
 
-```powershell
-./gradlew.bat installDebug
-```
+### Google Maps
 
-No Linux/macOS: `./gradlew assembleDebug`.
+Crie uma chave no Google Cloud, habilite **Maps SDK for Android** e restrinja a chave ao pacote `br.edu.ifpi.exploreteresina`, ao certificado de assinatura usado e à API **Maps SDK for Android**. O mapa de detalhes e o mapa principal ficam sem tiles se a chave estiver ausente ou sem autorização.
 
-## Google Maps Android
-
-Crie um projeto Google Cloud seu, habilite **Maps SDK for Android** e gere uma chave dedicada. Restrinja a chave à API Maps SDK for Android, ao pacote `br.edu.ifpi.exploreteresina` e à impressão digital SHA-1/SHA-256 do certificado usado. A chave instalada num aplicativo pode ser extraída; restrições e cotas são necessárias.
-
-Crie `local.properties` na raiz deste projeto (o arquivo é ignorado pelo Git) e adicione:
+Crie `local.properties` na raiz do projeto. O arquivo é ignorado pelo Git:
 
 ```properties
-sdk.dir=C:\\Users\\SEU_USUARIO\\AppData\\Local\\Android\\Sdk
+sdk.dir=C:/Users/SEU_USUARIO/AppData/Local/Android/Sdk
 MAPS_API_KEY=sua_chave_android
 ```
 
-O Android Studio normalmente preenche `sdk.dir`. Sem `MAPS_API_KEY`, o mapa deixa uma orientação de configuração e permite selecionar locais demonstrativos.
-
-Para obter a assinatura debug no Windows:
+O Android Studio normalmente preenche `sdk.dir`. Para consultar a SHA-1 do certificado local:
 
 ```powershell
 ./gradlew.bat signingReport
 ```
 
-## Firebase
+Chaves cliente podem ser extraídas do APK. Restrinja-as no Google Cloud e acompanhe cotas e uso.
 
-O projeto Gradle aplica Google Services e declara Firebase BoM, Authentication e Cloud Firestore. `app/google-services.json` deve corresponder ao app `br.edu.ifpi.exploreteresina` e conter os clientes OAuth gerados depois de habilitar o provedor Google.
+## Abrir, compilar e instalar
 
-No Firebase Console, habilite **Authentication → Sign-in method → Email/Password** e **Google**, escolha o e-mail de suporte, registre a SHA-1 do certificado de depuração e baixe novamente `google-services.json`. Para obter as assinaturas locais no Windows:
+1. Abra esta pasta no Android Studio e aguarde a sincronização do Gradle.
+2. Selecione um emulador ou conecte o celular com depuração USB.
+3. Pressione **Run** para abrir o app.
 
-```powershell
-./gradlew.bat signingReport
-```
-
-Crie o banco em **Firestore Database**. As regras devem permitir que a pessoa autenticada acesse somente `users/{uid}` e suas subcoleções; para `tourist_spots`, a regra do app permite leitura pública e bloqueia gravações. O app usa `users/{uid}` para perfil e `users/{uid}/favorites/{spotId}` para favoritos. O catálogo local de demonstração é mesclado com os documentos Firestore ativos.
-
-O `google-services.json` contém configuração cliente e identificadores do projeto, não credenciais administrativas. Nunca adicione arquivos de conta de serviço, chaves privadas ou credenciais de servidor ao repositório. Regras do Firestore continuam obrigatórias para proteger os dados.
-
-## Publicar repositório público (GitHub)
-
-A pasta já está separada do projeto Dart. Depois de revisar o conteúdo e escolher seu nome no GitHub, crie um repositório público vazio, por exemplo `Explore-Teresina-Kotlin`. No PowerShell, dentro desta pasta, use o endereço real do seu repositório:
+Para gerar e instalar o APK de depuração no Windows PowerShell:
 
 ```powershell
-git init
-git add .
-git status
-git commit -m "feat: cria app Explore Teresina em Kotlin"
-git branch -M main
-git remote add origin https://github.com/SEU-USUARIO/Explore-Teresina-Kotlin.git
-git push -u origin main
+./gradlew.bat assembleDebug
+./gradlew.bat installDebug
 ```
 
-Não inclua `local.properties`, chaves, arquivos de assinatura ou senhas. Depois do push, abra a página do repositório GitHub público e use **essa URL** no campo “Link de um app Android que você desenvolveu”. Pages não é necessário para esse requisito.
+O APK fica em `app/build/outputs/apk/debug/app-debug.apk`. Para Linux/macOS, use `./gradlew assembleDebug` e `./gradlew installDebug`.
 
-## Estrutura
+## Repositório público
 
-```text
-app/google-services.json                                      # configuração cliente Firebase do app Android
-app/src/main/java/br/edu/ifpi/exploreteresina/MainActivity.kt  # telas e dados demonstrativos
-app/src/main/res/drawable-nodpi/                              # fotos locais licenciadas
-app/src/main/assets/CREDITOS.md                               # atribuições das fotografias
-PLANO_CONVERSAO_KOTLIN.md                                     # escopo da migração
-PROMPT_CONVERSAO_KOTLIN.md                                    # prompt de trabalho
-```
+O repositório deste app é [Guilherme-sta/Explore_Teresina](https://github.com/Guilherme-sta/Explore_Teresina). Use o endereço público do repositório como o link do app Android na submissão. GitHub Pages não é necessário.
 
-## Licenças e fotografias
+Não envie `local.properties`, arquivos de assinatura, senhas ou chaves privadas. Um clone precisa configurar Firebase e Maps com projetos próprios para ativar esses serviços.
 
-Consulte [`app/src/main/assets/CREDITOS.md`](app/src/main/assets/CREDITOS.md). As fotos derivadas preservam as atribuições e licenças indicadas no projeto original.\n\n
+## Documentação do projeto
+
+- [Plano do projeto](PLANO_PROJETO.md)
+- [Prompt de manutenção](PROMPT_MANUTENCAO.md)
+- [Créditos das fotografias](app/src/main/assets/CREDITOS.md)
