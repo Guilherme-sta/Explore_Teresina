@@ -11,7 +11,7 @@ App Android nativo para explorar locais turísticos de Teresina (PI), iniciado a
 - Mapa Google Maps nativo com marcadores, quando há chave; sem chave, tela informa como configurar e mantém lista de locais utilizável.
 - Perfil local simplificado.
 
-Esta primeira etapa não migrou ainda os fluxos de login, cadastro/onboarding, sincronização de favoritos e catálogo do Firebase/Firestore. Não use credenciais do projeto Dart; estas integrações serão adicionadas com um Firebase do responsável quando forem necessárias.
+O plugin Google Services e os SDKs Firebase Auth/Firestore estão configurados para o Firebase próprio registrado neste projeto. A interface Kotlin ainda não migrou login, cadastro/onboarding nem a leitura e gravação de perfil, catálogo e favoritos no Firestore; até essa etapa, o app continua usando os dados e favoritos locais.
 
 ## Requisitos
 
@@ -60,9 +60,13 @@ Para obter a assinatura debug no Windows:
 ./gradlew.bat signingReport
 ```
 
-## Firebase futuro
+## Firebase
 
-O app Dart usa Firebase Auth e Firestore, mas essa primeira versão Kotlin usa dados e favoritos locais. Para migrar autenticação/sincronização, crie um Firebase próprio, registre o app com pacote `br.edu.ifpi.exploreteresina`, configure provedores e regras do Firestore, e então integre Firebase BoM/Auth/Firestore. Não copie `google-services.json` ou credenciais privadas de outro projeto para o repositório público sem autorização e revisão. O arquivo Android Firebase contém configuração cliente, mas não substitui regras seguras.
+O projeto Gradle já aplica o plugin Google Services e declara Firebase BoM, Authentication e Cloud Firestore. `app/google-services.json` precisa corresponder ao app `br.edu.ifpi.exploreteresina`.
+
+No Firebase Console, habilite **Authentication → Sign-in method → Email/Password** e crie um banco em **Firestore Database**. Use regras que permitam ao usuário autenticado acessar somente `users/{uid}` e suas subcoleções; para o catálogo `tourist_spots`, permita leitura pública e bloqueie gravação pelo app cliente. Cadastre os pontos no console ou importe os dados demonstrativos. O SDK já está configurado, mas a interface atual ainda não chama Firebase Auth/Firestore; login, registro, perfil e favoritos sincronizados são etapas de implementação futuras.
+
+O `google-services.json` contém configuração cliente e identificadores do projeto, não credenciais administrativas. Nunca adicione arquivos de conta de serviço, chaves privadas ou credenciais de servidor ao repositório. Regras do Firestore continuam obrigatórias para proteger os dados.
 
 ## Publicar repositório público (GitHub)
 
@@ -83,6 +87,7 @@ Não inclua `local.properties`, chaves, arquivos de assinatura ou senhas. Depois
 ## Estrutura
 
 ```text
+app/google-services.json                                      # configuração cliente Firebase do app Android
 app/src/main/java/br/edu/ifpi/exploreteresina/MainActivity.kt  # telas e dados demonstrativos
 app/src/main/res/drawable-nodpi/                              # fotos locais licenciadas
 app/src/main/assets/CREDITOS.md                               # atribuições das fotografias
@@ -92,4 +97,4 @@ PROMPT_CONVERSAO_KOTLIN.md                                    # prompt de trabal
 
 ## Licenças e fotografias
 
-Consulte [`app/src/main/assets/CREDITOS.md`](app/src/main/assets/CREDITOS.md). As fotos derivadas preservam as atribuições e licenças indicadas no projeto original.\n
+Consulte [`app/src/main/assets/CREDITOS.md`](app/src/main/assets/CREDITOS.md). As fotos derivadas preservam as atribuições e licenças indicadas no projeto original.\n\n

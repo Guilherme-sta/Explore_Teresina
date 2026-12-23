@@ -14,13 +14,13 @@ Converter o app Flutter/Dart Explore Teresina em um app Android nativo Kotlin e 
 
 ## Progresso desta etapa
 
-Implementado nesta pasta: esqueleto Android/Compose, tema e fonte, catálogo local dos 21 pontos, busca, filtros, detalhes, favoritos persistidos no aparelho, telas de mapa e perfil, fallback para chave Maps ausente, créditos e instruções de execução/publicação. Pendentes: autenticação/onboarding equivalentes ao Dart, integração Firebase/Firestore, refinamento de paridade visual/funcional e build em Android Studio/SDK disponível.
+Implementado nesta pasta: esqueleto Android/Compose, tema e fonte, catálogo local dos 21 pontos, busca, filtros, detalhes, favoritos locais, mapa/perfil, configuração do plugin e SDKs Firebase com `google-services.json`, créditos e instruções. Build debug executado com sucesso após alinhar Kotlin 2.4.20. Pendentes: autenticação/onboarding, chamadas Auth/Firestore e sincronização, refinamento de paridade visual/funcional.
 ## Etapas
 
 1. Migrar identidade visual, modelo turístico e catálogo local de demonstração.
 2. Criar estrutura Android Studio/Gradle Kotlin DSL/Jetpack Compose.
 3. Implementar exploração, busca, categorias, detalhes, favoritos locais, perfil e mapa Google Maps Android.
-4. Deixar Firebase como integração documentada e configurável em projeto do próprio responsável, sem depender das credenciais privadas existentes.
+4. Migrar autenticação, perfil, catálogo e favoritos para o Firebase próprio configurado, aplicando regras de acesso por usuário.
 5. Documentar instalação de Android Studio/JDK/SDK, execução em emulador/aparelho, chave Maps em `local.properties`, build APK e publicação do repositório público.
 6. Conferir build e segredos se o ambiente permitir. Relatar resultados observados e pendências reais.
 
@@ -35,4 +35,4 @@ Implementado nesta pasta: esqueleto Android/Compose, tema e fonte, catálogo loc
 
 ## Segurança e escopo
 
-A chave Maps Android é visível no app distribuído; restringi-la ao Maps SDK for Android, pacote e certificado, com cotas. Segredos de servidor e credenciais administrativas nunca entram no Git. Pages e demo web estão fora do escopo informado.\n
+A chave Maps Android é visível no app distribuído; restringi-la ao Maps SDK for Android, pacote e certificado, com cotas. Segredos de servidor e credenciais administrativas nunca entram no Git. Pages e demo web estão fora do escopo informado.\n\n
