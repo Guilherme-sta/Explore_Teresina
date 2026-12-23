@@ -710,6 +710,13 @@ private fun Profile(
     var photoMenu by remember { mutableStateOf(false) }
     var message by remember { mutableStateOf<String?>(null) }
     var saving by remember { mutableStateOf(false) }
+    var photoSaving by remember(user.uid) { mutableStateOf(false) }
+    val serverPhoto = profileData["photoBytes"] as? ByteArray
+    var displayedPhoto by remember(user.uid) { mutableStateOf(serverPhoto) }
+
+    LaunchedEffect(serverPhoto) {
+        if (!photoSaving) displayedPhoto = serverPhoto
+    }
 
     LaunchedEffect(profileData["name"]) {
         if (!editing) name = (profileData["name"] as? String).orEmpty().ifBlank { user.displayName.orEmpty() }
@@ -718,10 +725,22 @@ private fun Profile(
     LaunchedEffect(profileData["favoriteSpotId"]) { if (!editing) favoriteId = profileData["favoriteSpotId"] as? String }
 
     fun savePhoto(bytes: ByteArray?) {
+        val previousPhoto = displayedPhoto
+        displayedPhoto = bytes
+        photoSaving = true
+        message = "Salvando foto…"
         db.collection("users").document(user.uid)
             .set(mapOf("photo" to (bytes?.let { Blob.fromBytes(it) } ?: FieldValue.delete())), SetOptions.merge())
-            .addOnFailureListener { message = "Não foi possível atualizar a foto." }
-            .addOnSuccessListener { message = if (bytes == null) "Foto removida." else "Foto atualizada." }
+            .addOnFailureListener { error ->
+                photoSaving = false
+                displayedPhoto = previousPhoto
+                message = "Não foi possível salvar a foto: ${error.localizedMessage ?: "verifique a conexão e as regras do Firestore"}"
+            }
+            .addOnSuccessListener {
+                photoSaving = false
+                displayedPhoto = bytes
+                message = if (bytes == null) "Foto removida." else "Foto atualizada."
+            }
     }
 
     val gallery = rememberLauncherForActivityResult(ActivityResultContracts.GetContent()) { uri ->
@@ -744,9 +763,8 @@ private fun Profile(
             runCatching { context.contentResolver.delete(uri, null, null) }
         }
     }
-    val photoBytes = profileData["photoBytes"] as? ByteArray
-    val avatar = remember(photoBytes) {
-        photoBytes?.let { BitmapFactory.decodeByteArray(it, 0, it.size)?.asImageBitmap() }
+    val avatar = remember(displayedPhoto) {
+        displayedPhoto?.let { BitmapFactory.decodeByteArray(it, 0, it.size)?.asImageBitmap() }
     }
     val favoritePlace = spots.firstOrNull { it.id == (profileData["favoriteSpotId"] as? String) }
 
@@ -781,7 +799,7 @@ private fun Profile(
                         camera.launch(uri)
                     }.onFailure { message = "Não foi possível abrir a câmera." }
                 })
-                if (photoBytes != null) DropdownMenuItem(text = { Text("Remover foto") }, leadingIcon = { Icon(Icons.Default.DeleteOutline, null) }, onClick = { photoMenu = false; savePhoto(null) })
+                if (displayedPhoto != null) DropdownMenuItem(text = { Text("Remover foto") }, leadingIcon = { Icon(Icons.Default.DeleteOutline, null) }, onClick = { photoMenu = false; savePhoto(null) })
             }
         }
         Spacer(Modifier.height(12.dp))
@@ -805,7 +823,7 @@ private fun Profile(
                 }
             }
         }
-        message?.let { Text(it, Modifier.padding(top = 12.dp), color = Purple) }
+        message?.let { Text(it, Modifier.padding(top = 12.dp), color = if (photoSaving) Muted else Purple, style = MaterialTheme.typography.bodySmall) }
         Spacer(Modifier.height(18.dp))
         Button(onClick = { editing = true }, modifier = Modifier.fillMaxWidth(), shape = RoundedCornerShape(16.dp)) {
             Icon(Icons.Default.Edit, null)
