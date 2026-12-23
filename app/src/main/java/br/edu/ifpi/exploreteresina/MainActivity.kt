@@ -11,6 +11,7 @@ import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.horizontalScroll
 import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.verticalScroll
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.shape.CircleShape
@@ -27,8 +28,6 @@ import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.text.font.FontWeight
-import androidx.compose.ui.text.font.FontFamily
-import androidx.compose.ui.text.font.Font
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import com.google.android.gms.maps.model.CameraPosition
@@ -38,7 +37,6 @@ import com.google.maps.android.compose.*
 private val Purple = Color(0xFF6A2BD9)
 private val Canvas = Color(0xFFF7F5FE)
 private val Ink = Color(0xFF1E1B2E)
-private val Jakarta = FontFamily(Font(R.font.plus_jakarta_sans, FontWeight.Normal))
 private data class Place(val id:String,val name:String,val category:String,val description:String,val address:String,val lat:Double,val lng:Double,val photo:String,val hours:String="Consulte o local",val fee:String="Gratuito",val featured:Boolean=false)
 private val places = listOf(
  Place("ponte-estaiada","Ponte Estaiada","Ponto turístico","Cartão-postal de Teresina sobre o rio Poti, com mirante no alto do mastro.","Av. Padre Humberto Pietrogrande, Teresina - PI",-5.0696708,-42.8018048,"ponte_estaiada",featured=true),
@@ -69,7 +67,7 @@ class MainActivity:ComponentActivity(){ override fun onCreate(savedInstanceState
 @Composable private fun ExploreApp(saved:Set<String>,onSaved:(Set<String>)->Unit){
  var tab by remember { mutableIntStateOf(0) }; var selected by remember { mutableStateOf<Place?>(null) }; var query by remember { mutableStateOf("") }; var category by remember { mutableStateOf("Todos") }
  val categories=listOf("Todos","Natureza","História","Cultura","Lazer","Artesanato","Ponto turístico")
- MaterialTheme(colorScheme=lightColorScheme(primary=Purple,background=Canvas,surface=Color.White,onBackground=Ink,onSurface=Ink),typography=Typography(defaultFontFamily=Jakarta)) {
+ MaterialTheme(colorScheme=lightColorScheme(primary=Purple,background=Canvas,surface=Color.White,onBackground=Ink,onSurface=Ink)) {
   Scaffold(containerColor=Canvas, topBar={ if(selected==null) TopAppBar(title={Column{Text("Explore Teresina",fontWeight=FontWeight.Bold);Text("Guia turístico · Piauí",style=MaterialTheme.typography.labelMedium,color=Color.Gray)}}, colors=TopAppBarDefaults.topAppBarColors(containerColor=Canvas)) else TopAppBar(title={Text(selected!!.name,maxLines=1,overflow=TextOverflow.Ellipsis)},navigationIcon={IconButton(onClick={selected=null}){Icon(Icons.Default.ArrowBack,"Voltar")}}) }, bottomBar={NavigationBar(containerColor=Color.White){ listOf(Icons.Default.Explore to "Explorar",Icons.Default.Map to "Mapa",Icons.Default.Favorite to "Salvos",Icons.Default.Person to "Perfil").forEachIndexed{ i,pair->NavigationBarItem(selected=tab==i,onClick={selected=null;tab=i},icon={Icon(pair.first,null)},label={Text(pair.second)})} } }){ padding->
    if(selected!=null) Detail(selected!!,saved.contains(selected!!.id),{onSaved(if(selected!!.id in saved)saved-selected!!.id else saved+selected!!.id)},Modifier.padding(padding))
    else when(tab){0->Explore(query,{query=it},category,{category=it},saved,{onSaved(it)}, {selected=it},Modifier.padding(padding));1->MapScreen(saved,{onSaved(it)},{selected=it},Modifier.padding(padding));2->PlaceList(places.filter{it.id in saved},saved,{onSaved(it)},{selected=it},Modifier.padding(padding),empty="Seus locais salvos aparecem aqui.");else->Profile(saved.size,Modifier.padding(padding))}
@@ -92,5 +90,101 @@ class MainActivity:ComponentActivity(){ override fun onCreate(savedInstanceState
 @Composable private fun PlaceCard(place:Place,saved:Set<String>,onSaved:(Set<String>)->Unit,onOpen:(Place)->Unit){Card(Modifier.fillMaxWidth().clickable{onOpen(place)},shape=RoundedCornerShape(22.dp),colors=CardDefaults.cardColors(containerColor=Color.White)){Column{PlaceImage(place,Modifier.fillMaxWidth().height(170.dp));Row(Modifier.fillMaxWidth().padding(14.dp),verticalAlignment=Alignment.CenterVertically){Column(Modifier.weight(1f)){Text(place.category.uppercase(),color=Purple,style=MaterialTheme.typography.labelSmall,fontWeight=FontWeight.Bold);Text(place.name,fontWeight=FontWeight.Bold,style=MaterialTheme.typography.titleMedium);Text(place.address,maxLines=1,overflow=TextOverflow.Ellipsis,color=Color.Gray)};IconButton(onClick={onSaved(if(place.id in saved)saved-place.id else saved+place.id)}){Icon(if(place.id in saved)Icons.Default.Favorite else Icons.Default.FavoriteBorder,"Salvar",tint=Purple)}}}}}
 @Composable private fun PlaceImage(place:Place,modifier:Modifier){val context= LocalContext.current;val id=remember(place.photo){context.resources.getIdentifier(place.photo,"drawable",context.packageName)}; if(id!=0)Image(painterResource(id),place.name,modifier,contentScale=ContentScale.Crop) else Box(modifier.background(Color(0xFFE8DFFC)),contentAlignment=Alignment.Center){Icon(Icons.Default.Place,null,tint=Purple,modifier=Modifier.size(48.dp))}}
 @Composable private fun Detail(place:Place,saved:Boolean,onSaved:()->Unit,modifier:Modifier){val context=LocalContext.current;LazyColumn(modifier.fillMaxSize()){item{PlaceImage(place,Modifier.fillMaxWidth().height(270.dp))};item{Column(Modifier.padding(20.dp),verticalArrangement=Arrangement.spacedBy(12.dp)){Text(place.category.uppercase(),color=Purple,fontWeight=FontWeight.Bold);Text(place.name,style=MaterialTheme.typography.headlineSmall,fontWeight=FontWeight.Bold);Text(place.description);HorizontalDivider();Text("Endereço",fontWeight=FontWeight.Bold);Text(place.address);Text("Funcionamento",fontWeight=FontWeight.Bold);Text(place.hours);Text("Entrada",fontWeight=FontWeight.Bold);Text(place.fee);Row(horizontalArrangement=Arrangement.spacedBy(10.dp)){Button(onClick=onSaved){Icon(if(saved)Icons.Default.Favorite else Icons.Default.FavoriteBorder,null);Spacer(Modifier.width(8.dp));Text(if(saved)"Salvo" else "Salvar")};OutlinedButton(onClick={val uri=Uri.parse("https://www.google.com/maps/dir/?api=1&destination=${place.lat},${place.lng}");context.startActivity(Intent(Intent.ACTION_VIEW,uri))}){Icon(Icons.Default.Directions,null);Text(" Como chegar")}}}}}}
-@Composable private fun MapScreen(saved:Set<String>,onSaved:(Set<String>)->Unit,onOpen:(Place)->Unit,modifier:Modifier){val context=LocalContext.current;val key=remember{try{val ai=context.packageManager.getApplicationInfo(context.packageName,android.content.pm.PackageManager.GET_META_DATA);ai.metaData?.getString("com.google.android.geo.API_KEY").orEmpty()}catch(_:Exception){""}};var picked by remember{mutableStateOf<Place?>(null)};Box(modifier.fillMaxSize()){if(key.isBlank()){Column(Modifier.fillMaxSize().padding(28.dp).verticalScroll(rememberScrollState()),verticalArrangement=Arrangement.Center,horizontalAlignment=Alignment.CenterHorizontally){Icon(Icons.Default.Map,null,tint=Purple,modifier=Modifier.size(56.dp));Text("Mapa pronto para configurar",style=MaterialTheme.typography.titleLarge,fontWeight=FontWeight.Bold);Text("Adicione sua chave do Maps em local.properties. Enquanto isso, os locais abaixo continuam disponíveis.",color=Color.Gray);Spacer(Modifier.height(12.dp));places.forEach{TextButton(onClick={picked=it}){Text("• ${it.name}")}};picked?.let{Button(onClick={onOpen(it)}){Text("Ver detalhes")}}} }else{val camera= rememberCameraPositionState{position=CameraPosition.fromLatLngZoom(LatLng(-5.09,-42.81),12f)};GoogleMap(Modifier.fillMaxSize(),cameraPositionState=camera){places.forEach{p->Marker(state=MarkerState(LatLng(p.lat,p.lng)),title=p.name,snippet=p.category,onClick={picked=p;true})}};picked?.let{Card(Modifier.align(Alignment.BottomCenter).padding(16.dp).fillMaxWidth().clickable{onOpen(it)},shape=RoundedCornerShape(18.dp)){Column(Modifier.padding(16.dp)){Text(it.name,fontWeight=FontWeight.Bold);Text(it.address,color=Color.Gray)}}}}}}
-@Composable private fun Profile(saved:Int,modifier:Modifier){Column(modifier.fillMaxSize().padding(22.dp),horizontalAlignment=Alignment.CenterHorizontally,verticalArrangement=Arrangement.Center){Box(Modifier.size(82.dp).clip(CircleShape).background(Color(0xFFEDE4FF)),contentAlignment=Alignment.Center){Icon(Icons.Default.Person,null,tint=Purple,modifier=Modifier.size(44.dp))};Spacer(Modifier.height(12.dp));Text("Explore Teresina",style=MaterialTheme.typography.titleLarge,fontWeight=FontWeight.Bold);Text("Guia turístico de Teresina, Piauí",color=Color.Gray);Spacer(Modifier.height(24.dp));Text("$saved locais salvos",fontWeight=FontWeight.SemiBold);Text("Seus favoritos ficam armazenados neste aparelho.",color=Color.Gray)} }\n
+@Composable
+private fun MapScreen(
+    saved: Set<String>,
+    onSaved: (Set<String>) -> Unit,
+    onOpen: (Place) -> Unit,
+    modifier: Modifier,
+) {
+    val context = LocalContext.current
+    val apiKey = remember {
+        try {
+            val appInfo = context.packageManager.getApplicationInfo(
+                context.packageName,
+                android.content.pm.PackageManager.GET_META_DATA,
+            )
+            appInfo.metaData?.getString("com.google.android.geo.API_KEY").orEmpty()
+        } catch (_: Exception) {
+            ""
+        }
+    }
+    var picked by remember { mutableStateOf<Place?>(null) }
+
+    if (apiKey.isBlank()) {
+        Column(
+            modifier = modifier
+                .fillMaxSize()
+                .padding(28.dp)
+                .verticalScroll(rememberScrollState()),
+            verticalArrangement = Arrangement.Center,
+            horizontalAlignment = Alignment.CenterHorizontally,
+        ) {
+            Icon(Icons.Default.Map, contentDescription = null, tint = Purple, modifier = Modifier.size(56.dp))
+            Text("Mapa pronto para configurar", style = MaterialTheme.typography.titleLarge, fontWeight = FontWeight.Bold)
+            Text(
+                "Adicione sua chave do Maps em local.properties. Enquanto isso, os locais abaixo continuam disponíveis.",
+                color = Color.Gray,
+            )
+            Spacer(Modifier.height(12.dp))
+            places.forEach { place ->
+                TextButton(onClick = { picked = place }) { Text("• ${place.name}") }
+            }
+            picked?.let { place ->
+                Button(onClick = { onOpen(place) }) { Text("Ver detalhes") }
+            }
+        }
+    } else {
+        val camera = rememberCameraPositionState {
+            position = CameraPosition.fromLatLngZoom(LatLng(-5.09, -42.81), 12f)
+        }
+        Box(modifier.fillMaxSize()) {
+            GoogleMap(Modifier.fillMaxSize(), cameraPositionState = camera) {
+                places.forEach { place ->
+                    Marker(
+                        state = MarkerState(LatLng(place.lat, place.lng)),
+                        title = place.name,
+                        snippet = place.category,
+                        onClick = { picked = place; true },
+                    )
+                }
+            }
+            picked?.let { place ->
+                Card(
+                    Modifier
+                        .align(Alignment.BottomCenter)
+                        .padding(16.dp)
+                        .fillMaxWidth()
+                        .clickable { onOpen(place) },
+                    shape = RoundedCornerShape(18.dp),
+                ) {
+                    Column(Modifier.padding(16.dp)) {
+                        Text(place.name, fontWeight = FontWeight.Bold)
+                        Text(place.address, color = Color.Gray)
+                    }
+                }
+            }
+        }
+    }
+}
+@Composable
+private fun Profile(saved: Int, modifier: Modifier) {
+    Column(
+        modifier = modifier.fillMaxSize().padding(22.dp),
+        horizontalAlignment = Alignment.CenterHorizontally,
+        verticalArrangement = Arrangement.Center,
+    ) {
+        Box(
+            Modifier.size(82.dp).clip(CircleShape).background(Color(0xFFEDE4FF)),
+            contentAlignment = Alignment.Center,
+        ) {
+            Icon(Icons.Default.Person, contentDescription = null, tint = Purple, modifier = Modifier.size(44.dp))
+        }
+        Spacer(Modifier.height(12.dp))
+        Text("Explore Teresina", style = MaterialTheme.typography.titleLarge, fontWeight = FontWeight.Bold)
+        Text("Guia turístico de Teresina, Piauí", color = Color.Gray)
+        Spacer(Modifier.height(24.dp))
+        Text("$saved locais salvos", fontWeight = FontWeight.SemiBold)
+        Text("Seus favoritos ficam armazenados neste aparelho.", color = Color.Gray)
+    }
+}
