@@ -4,6 +4,8 @@ import android.content.Intent
 import android.net.Uri
 import android.graphics.Bitmap
 import android.graphics.BitmapFactory
+import android.graphics.Matrix
+import android.media.ExifInterface
 import android.location.Location
 import android.location.LocationListener
 import android.location.LocationManager
@@ -27,6 +29,7 @@ import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.*
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.contract.ActivityResultContracts
+import androidx.core.content.FileProvider
 import androidx.compose.material3.*
 import androidx.compose.runtime.*
 import androidx.compose.ui.Alignment
@@ -728,8 +731,18 @@ private fun Profile(
                 .onFailure { message = "Não foi possível abrir essa imagem." }
         }
     }
-    val camera = rememberLauncherForActivityResult(ActivityResultContracts.TakePicturePreview()) { bitmap ->
-        if (bitmap != null) savePhoto(encodeProfilePhoto(bitmap))
+    var pendingCameraUri by remember(user.uid) { mutableStateOf<Uri?>(null) }
+    val camera = rememberLauncherForActivityResult(ActivityResultContracts.TakePicture()) { captured ->
+        val uri = pendingCameraUri
+        pendingCameraUri = null
+        if (captured && uri != null) {
+            runCatching { readProfilePhoto(context, uri) }
+                .onSuccess(::savePhoto)
+                .onFailure { message = "Não foi possível processar essa foto." }
+                .also { runCatching { context.contentResolver.delete(uri, null, null) } }
+        } else if (uri != null) {
+            runCatching { context.contentResolver.delete(uri, null, null) }
+        }
     }
     val photoBytes = profileData["photoBytes"] as? ByteArray
     val avatar = remember(photoBytes) {
@@ -757,7 +770,17 @@ private fun Profile(
             }
             DropdownMenu(expanded = photoMenu, onDismissRequest = { photoMenu = false }) {
                 DropdownMenuItem(text = { Text("Escolher da galeria") }, leadingIcon = { Icon(Icons.Default.PhotoLibrary, null) }, onClick = { photoMenu = false; gallery.launch("image/*") })
-                DropdownMenuItem(text = { Text("Tirar uma foto") }, leadingIcon = { Icon(Icons.Default.CameraAlt, null) }, onClick = { photoMenu = false; camera.launch(null) })
+                DropdownMenuItem(text = { Text("Tirar uma foto") }, leadingIcon = { Icon(Icons.Default.CameraAlt, null) }, onClick = {
+                    photoMenu = false
+                    runCatching {
+                        val directory = java.io.File(context.cacheDir, "profile-photos").apply { mkdirs() }
+                        val file = java.io.File(directory, "profile-${System.currentTimeMillis()}.jpg").apply { createNewFile() }
+                        FileProvider.getUriForFile(context, "${context.packageName}.fileprovider", file)
+                    }.onSuccess { uri ->
+                        pendingCameraUri = uri
+                        camera.launch(uri)
+                    }.onFailure { message = "Não foi possível abrir a câmera." }
+                })
                 if (photoBytes != null) DropdownMenuItem(text = { Text("Remover foto") }, leadingIcon = { Icon(Icons.Default.DeleteOutline, null) }, onClick = { photoMenu = false; savePhoto(null) })
             }
         }
@@ -868,6 +891,9 @@ private fun encodeProfilePhoto(bitmap: Bitmap): ByteArray {
 }
 
 private fun readProfilePhoto(context: android.content.Context, uri: Uri): ByteArray {
+    val orientation = context.contentResolver.openInputStream(uri)?.use { input ->
+        ExifInterface(input).getAttributeInt(ExifInterface.TAG_ORIENTATION, ExifInterface.ORIENTATION_NORMAL)
+    } ?: ExifInterface.ORIENTATION_NORMAL
     val bounds = BitmapFactory.Options().apply { inJustDecodeBounds = true }
     context.contentResolver.openInputStream(uri)?.use { BitmapFactory.decodeStream(it, null, bounds) }
         ?: error("Could not open selected image")
@@ -876,5 +902,26 @@ private fun readProfilePhoto(context: android.content.Context, uri: Uri): ByteAr
     val options = BitmapFactory.Options().apply { inSampleSize = sample }
     val bitmap = context.contentResolver.openInputStream(uri)?.use { BitmapFactory.decodeStream(it, null, options) }
         ?: error("Could not decode selected image")
-    return encodeProfilePhoto(bitmap)
+    val oriented = applyExifOrientation(bitmap, orientation)
+    return try {
+        encodeProfilePhoto(oriented)
+    } finally {
+        if (oriented !== bitmap) oriented.recycle()
+        bitmap.recycle()
+    }
+}
+
+private fun applyExifOrientation(bitmap: Bitmap, orientation: Int): Bitmap {
+    val transform = Matrix()
+    when (orientation) {
+        ExifInterface.ORIENTATION_FLIP_HORIZONTAL -> transform.setScale(-1f, 1f)
+        ExifInterface.ORIENTATION_ROTATE_180 -> transform.setRotate(180f)
+        ExifInterface.ORIENTATION_FLIP_VERTICAL -> transform.setScale(1f, -1f)
+        ExifInterface.ORIENTATION_TRANSPOSE -> { transform.setRotate(90f); transform.postScale(-1f, 1f) }
+        ExifInterface.ORIENTATION_ROTATE_90 -> transform.setRotate(90f)
+        ExifInterface.ORIENTATION_TRANSVERSE -> { transform.setRotate(270f); transform.postScale(-1f, 1f) }
+        ExifInterface.ORIENTATION_ROTATE_270 -> transform.setRotate(270f)
+        else -> return bitmap
+    }
+    return Bitmap.createBitmap(bitmap, 0, 0, bitmap.width, bitmap.height, transform, true)
 }
