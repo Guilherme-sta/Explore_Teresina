@@ -12,6 +12,7 @@ import android.location.LocationManager
 import android.os.Looper
 import android.os.Bundle
 import java.io.ByteArrayOutputStream
+import java.io.ByteArrayInputStream
 import androidx.activity.ComponentActivity
 import androidx.activity.compose.setContent
 import androidx.compose.foundation.Image
@@ -747,7 +748,7 @@ private fun Profile(
         if (uri != null) {
             runCatching { readProfilePhoto(context, uri) }
                 .onSuccess(::savePhoto)
-                .onFailure { message = "Não foi possível abrir essa imagem." }
+                .onFailure { error -> message = "Não foi possível abrir essa imagem: ${error.localizedMessage ?: error.javaClass.simpleName}" }
         }
     }
     var pendingCameraUri by remember(user.uid) { mutableStateOf<Uri?>(null) }
@@ -757,7 +758,7 @@ private fun Profile(
         if (captured && uri != null) {
             runCatching { readProfilePhoto(context, uri) }
                 .onSuccess(::savePhoto)
-                .onFailure { message = "Não foi possível processar essa foto." }
+                .onFailure { error -> message = "Não foi possível processar essa foto: ${error.localizedMessage ?: error.javaClass.simpleName}" }
                 .also { runCatching { context.contentResolver.delete(uri, null, null) } }
         } else if (uri != null) {
             runCatching { context.contentResolver.delete(uri, null, null) }
@@ -909,17 +910,22 @@ private fun encodeProfilePhoto(bitmap: Bitmap): ByteArray {
 }
 
 private fun readProfilePhoto(context: android.content.Context, uri: Uri): ByteArray {
-    val orientation = context.contentResolver.openInputStream(uri)?.use { input ->
-        ExifInterface(input).getAttributeInt(ExifInterface.TAG_ORIENTATION, ExifInterface.ORIENTATION_NORMAL)
-    } ?: ExifInterface.ORIENTATION_NORMAL
+    val source = context.contentResolver.openInputStream(uri)?.use { it.readBytes() }
+        ?: error("O Android não conseguiu abrir o arquivo selecionado")
+    check(source.isNotEmpty()) { "A imagem selecionada está vazia" }
+    val orientation = runCatching {
+        ByteArrayInputStream(source).use { input ->
+            ExifInterface(input).getAttributeInt(ExifInterface.TAG_ORIENTATION, ExifInterface.ORIENTATION_NORMAL)
+        }
+    }.getOrDefault(ExifInterface.ORIENTATION_NORMAL)
     val bounds = BitmapFactory.Options().apply { inJustDecodeBounds = true }
-    context.contentResolver.openInputStream(uri)?.use { BitmapFactory.decodeStream(it, null, bounds) }
-        ?: error("Could not open selected image")
+    BitmapFactory.decodeByteArray(source, 0, source.size, bounds)
+    check(bounds.outWidth > 0 && bounds.outHeight > 0) { "O arquivo selecionado não é uma imagem compatível" }
     var sample = 1
     while (maxOf(bounds.outWidth, bounds.outHeight) / sample > 1024) sample *= 2
     val options = BitmapFactory.Options().apply { inSampleSize = sample }
-    val bitmap = context.contentResolver.openInputStream(uri)?.use { BitmapFactory.decodeStream(it, null, options) }
-        ?: error("Could not decode selected image")
+    val bitmap = BitmapFactory.decodeByteArray(source, 0, source.size, options)
+        ?: error("Não foi possível decodificar a imagem selecionada")
     val oriented = applyExifOrientation(bitmap, orientation)
     return try {
         encodeProfilePhoto(oriented)
