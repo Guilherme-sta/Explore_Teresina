@@ -2,17 +2,33 @@ package br.edu.ifpi.exploreteresina
 
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.offset
 import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.background
+import androidx.compose.foundation.verticalScroll
+import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.Image
+import androidx.compose.foundation.shape.CircleShape
+import androidx.compose.ui.draw.clip
+import androidx.compose.ui.graphics.Brush
+import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.layout.ContentScale
+import androidx.compose.ui.res.painterResource
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.Email
 import androidx.compose.material.icons.filled.Lock
 import androidx.compose.material.icons.filled.Person
 import androidx.compose.material3.Button
+import androidx.compose.material3.Card
+import androidx.compose.material3.CardDefaults
 import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.MaterialTheme
@@ -55,14 +71,30 @@ internal fun AuthScreen(auth: FirebaseAuth) {
     var busy by remember { mutableStateOf(false) }
     var message by remember { mutableStateOf<String?>(null) }
 
-    Column(
-        modifier = Modifier.fillMaxSize().padding(horizontal = 24.dp, vertical = 32.dp),
-        horizontalAlignment = Alignment.CenterHorizontally,
-        verticalArrangement = Arrangement.Center,
-    ) {
-        Text("Explore Teresina", style = MaterialTheme.typography.headlineMedium, fontWeight = FontWeight.Bold, color = AuthPurple)
-        Text("Entre para salvar seus lugares favoritos.", color = MaterialTheme.colorScheme.onSurfaceVariant)
-        Spacer(Modifier.height(24.dp))
+    Column(Modifier.fillMaxSize().background(Color(0xFFF7F5FE)).verticalScroll(rememberScrollState())) {
+        Box(Modifier.fillMaxWidth().height(250.dp)) {
+            Image(painterResource(R.drawable.encontro_dos_rios), "Encontro dos Rios", Modifier.fillMaxSize(), contentScale = ContentScale.Crop)
+            Box(Modifier.fillMaxSize().background(Brush.verticalGradient(listOf(Color(0x330E0920), Color(0xC91E1239)))))
+            Row(Modifier.align(Alignment.TopStart).padding(start = 22.dp, top = 36.dp), verticalAlignment = Alignment.CenterVertically) {
+                Image(painterResource(R.drawable.app_logo), "", Modifier.size(44.dp).clip(CircleShape))
+                Text("Explore Teresina", Modifier.padding(start = 10.dp), color = Color.White, fontWeight = FontWeight.ExtraBold, style = MaterialTheme.typography.titleMedium)
+            }
+            Column(Modifier.align(Alignment.BottomStart).padding(start = 24.dp, end = 24.dp, bottom = 42.dp)) {
+                Text(if (registering) "Faça parte dessa descoberta" else "Entre para explorar", style = MaterialTheme.typography.headlineSmall, fontWeight = FontWeight.ExtraBold, color = Color.White)
+                Text("Salve lugares e planeje suas visitas.", color = Color.White)
+            }
+        }
+        Card(
+            Modifier.fillMaxWidth().padding(horizontal = 16.dp).offset(y = (-22).dp),
+            shape = RoundedCornerShape(26.dp),
+            colors = CardDefaults.cardColors(containerColor = Color.White),
+            elevation = CardDefaults.cardElevation(defaultElevation = 3.dp),
+        ) {
+          Column(Modifier.fillMaxWidth().padding(horizontal = 20.dp, vertical = 22.dp), horizontalAlignment = Alignment.CenterHorizontally) {
+        Text(if (registering) "Criar sua conta" else "Bem-vindo de volta", style = MaterialTheme.typography.titleLarge, fontWeight = FontWeight.ExtraBold, color = Color(0xFF1E1B2E))
+        Spacer(Modifier.height(5.dp))
+        Text(if (registering) "Preencha os dados para começar." else "Acesse sua conta para continuar.", color = Color(0xFF6B6880))
+        Spacer(Modifier.height(20.dp))
 
         if (registering) {
             OutlinedTextField(
@@ -121,7 +153,8 @@ internal fun AuthScreen(auth: FirebaseAuth) {
                     }
                 }
             },
-            modifier = Modifier.fillMaxWidth(),
+            modifier = Modifier.fillMaxWidth().height(52.dp),
+            shape = RoundedCornerShape(16.dp),
             enabled = !busy,
         ) {
             if (busy) CircularProgressIndicator()
@@ -173,12 +206,15 @@ internal fun AuthScreen(auth: FirebaseAuth) {
                     }
                 }
             },
-            modifier = Modifier.fillMaxWidth(),
+            modifier = Modifier.fillMaxWidth().height(50.dp),
+            shape = RoundedCornerShape(16.dp),
             enabled = !busy,
         ) { Text("Continuar com Google") }
 
         TextButton(enabled = !busy, onClick = { registering = !registering; message = null }) {
             Text(if (registering) "Já tenho conta · Entrar" else "Criar uma conta")
+        }
+          }
         }
     }
 }
