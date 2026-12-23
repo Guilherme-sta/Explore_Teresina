@@ -14,13 +14,14 @@ Converter o app Flutter/Dart Explore Teresina em um app Android nativo Kotlin e 
 
 ## Progresso desta etapa
 
-Implementado nesta pasta: esqueleto Android/Compose, tema e fonte, catálogo local dos 21 pontos, busca, filtros, detalhes, favoritos locais, mapa/perfil, configuração do plugin e SDKs Firebase com `google-services.json`, créditos e instruções. Build debug executado com sucesso após alinhar Kotlin 2.4.20. Pendentes: autenticação/onboarding, chamadas Auth/Firestore e sincronização, refinamento de paridade visual/funcional.
+Implementado nesta pasta: app Compose, 21 pontos locais, busca/filtros/detalhes/mapa, login e cadastro por e-mail/senha, login Google com Credential Manager, perfil básico, leitura de catálogo e favoritos sincronizados via Firebase/Firestore. Build debug executado com sucesso após alinhar versões Kotlin/Firebase. Pendentes: onboarding e edição detalhada de perfil, além de teste em aparelho com o Firebase do responsável.
+
 ## Etapas
 
 1. Migrar identidade visual, modelo turístico e catálogo local de demonstração.
 2. Criar estrutura Android Studio/Gradle Kotlin DSL/Jetpack Compose.
 3. Implementar exploração, busca, categorias, detalhes, favoritos locais, perfil e mapa Google Maps Android.
-4. Migrar autenticação, perfil, catálogo e favoritos para o Firebase próprio configurado, aplicando regras de acesso por usuário.
+4. (Concluída nesta etapa) Integrar Firebase Auth e Firestore para autenticação, perfil básico, catálogo e favoritos com regras por usuário.
 5. Documentar instalação de Android Studio/JDK/SDK, execução em emulador/aparelho, chave Maps em `local.properties`, build APK e publicação do repositório público.
 6. Conferir build e segredos se o ambiente permitir. Relatar resultados observados e pendências reais.
 

@@ -7,11 +7,13 @@ App Android nativo para explorar locais turísticos de Teresina (PI), iniciado a
 - Interface nativa em Kotlin com Jetpack Compose e tema roxo do projeto original.
 - Exploração de locais demonstrativos, busca por nome/endereço e filtro por categoria.
 - Detalhes com endereço, horário, preço, favorito e atalho para direções no Google Maps.
-- Favoritos persistidos localmente no aparelho.
+- Cadastro, login e redefinição de senha por e-mail, além de login Google com Credential Manager.
+- Catálogo que combina os locais demonstrativos com documentos ativos do Firestore.
+- Favoritos sincronizados com a subcoleção da conta autenticada.
 - Mapa Google Maps nativo com marcadores, quando há chave; sem chave, tela informa como configurar e mantém lista de locais utilizável.
-- Perfil local simplificado.
+- Perfil básico da conta Firebase, com e-mail, nome, quantidade de favoritos e saída da conta.
 
-O plugin Google Services e os SDKs Firebase Auth/Firestore estão configurados para o Firebase próprio registrado neste projeto. A interface Kotlin ainda não migrou login, cadastro/onboarding nem a leitura e gravação de perfil, catálogo e favoritos no Firestore; até essa etapa, o app continua usando os dados e favoritos locais.
+O onboarding e a edição detalhada do perfil original ainda não foram migrados.
 
 ## Requisitos
 
@@ -62,9 +64,15 @@ Para obter a assinatura debug no Windows:
 
 ## Firebase
 
-O projeto Gradle já aplica o plugin Google Services e declara Firebase BoM, Authentication e Cloud Firestore. `app/google-services.json` precisa corresponder ao app `br.edu.ifpi.exploreteresina`.
+O projeto Gradle aplica Google Services e declara Firebase BoM, Authentication e Cloud Firestore. `app/google-services.json` deve corresponder ao app `br.edu.ifpi.exploreteresina` e conter os clientes OAuth gerados depois de habilitar o provedor Google.
 
-No Firebase Console, habilite **Authentication → Sign-in method → Email/Password** e crie um banco em **Firestore Database**. Use regras que permitam ao usuário autenticado acessar somente `users/{uid}` e suas subcoleções; para o catálogo `tourist_spots`, permita leitura pública e bloqueie gravação pelo app cliente. Cadastre os pontos no console ou importe os dados demonstrativos. O SDK já está configurado, mas a interface atual ainda não chama Firebase Auth/Firestore; login, registro, perfil e favoritos sincronizados são etapas de implementação futuras.
+No Firebase Console, habilite **Authentication → Sign-in method → Email/Password** e **Google**, escolha o e-mail de suporte, registre a SHA-1 do certificado de depuração e baixe novamente `google-services.json`. Para obter as assinaturas locais no Windows:
+
+```powershell
+./gradlew.bat signingReport
+```
+
+Crie o banco em **Firestore Database**. As regras devem permitir que a pessoa autenticada acesse somente `users/{uid}` e suas subcoleções; para `tourist_spots`, a regra do app permite leitura pública e bloqueia gravações. O app usa `users/{uid}` para perfil e `users/{uid}/favorites/{spotId}` para favoritos. O catálogo local de demonstração é mesclado com os documentos Firestore ativos.
 
 O `google-services.json` contém configuração cliente e identificadores do projeto, não credenciais administrativas. Nunca adicione arquivos de conta de serviço, chaves privadas ou credenciais de servidor ao repositório. Regras do Firestore continuam obrigatórias para proteger os dados.
 

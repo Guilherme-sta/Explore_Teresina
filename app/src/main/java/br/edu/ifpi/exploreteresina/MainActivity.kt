@@ -33,6 +33,12 @@ import androidx.compose.ui.unit.dp
 import com.google.android.gms.maps.model.CameraPosition
 import com.google.android.gms.maps.model.LatLng
 import com.google.maps.android.compose.*
+import com.google.firebase.auth.FirebaseAuth
+import com.google.firebase.auth.FirebaseUser
+import com.google.firebase.firestore.FieldValue
+import com.google.firebase.firestore.FirebaseFirestore
+import com.google.firebase.firestore.GeoPoint
+import com.google.firebase.firestore.SetOptions
 
 private val Purple = Color(0xFF6A2BD9)
 private val Canvas = Color(0xFFF7F5FE)
@@ -61,22 +67,191 @@ private val places = listOf(
  Place("casa-do-cantador","Casa do Cantador","Artesanato","Espaço dedicado a violeiros, repentistas e poetas populares.","Rua Lúcia, Vermelha, Teresina - PI",-5.1057755,-42.8130971,"casa_do_cantador")
 )
 
-class MainActivity:ComponentActivity(){ override fun onCreate(savedInstanceState:Bundle?){super.onCreate(savedInstanceState); val prefs=getSharedPreferences("explore",MODE_PRIVATE); setContent { ExploreApp(prefs.getStringSet("favorites", emptySet())?.toSet()?:emptySet(), { next -> prefs.edit().putStringSet("favorites",next).apply() }) } } }
-
-@OptIn(ExperimentalMaterial3Api::class)
-@Composable private fun ExploreApp(saved:Set<String>,onSaved:(Set<String>)->Unit){
- var tab by remember { mutableIntStateOf(0) }; var selected by remember { mutableStateOf<Place?>(null) }; var query by remember { mutableStateOf("") }; var category by remember { mutableStateOf("Todos") }
- val categories=listOf("Todos","Natureza","História","Cultura","Lazer","Artesanato","Ponto turístico")
- MaterialTheme(colorScheme=lightColorScheme(primary=Purple,background=Canvas,surface=Color.White,onBackground=Ink,onSurface=Ink)) {
-  Scaffold(containerColor=Canvas, topBar={ if(selected==null) TopAppBar(title={Column{Text("Explore Teresina",fontWeight=FontWeight.Bold);Text("Guia turístico · Piauí",style=MaterialTheme.typography.labelMedium,color=Color.Gray)}}, colors=TopAppBarDefaults.topAppBarColors(containerColor=Canvas)) else TopAppBar(title={Text(selected!!.name,maxLines=1,overflow=TextOverflow.Ellipsis)},navigationIcon={IconButton(onClick={selected=null}){Icon(Icons.Default.ArrowBack,"Voltar")}}) }, bottomBar={NavigationBar(containerColor=Color.White){ listOf(Icons.Default.Explore to "Explorar",Icons.Default.Map to "Mapa",Icons.Default.Favorite to "Salvos",Icons.Default.Person to "Perfil").forEachIndexed{ i,pair->NavigationBarItem(selected=tab==i,onClick={selected=null;tab=i},icon={Icon(pair.first,null)},label={Text(pair.second)})} } }){ padding->
-   if(selected!=null) Detail(selected!!,saved.contains(selected!!.id),{onSaved(if(selected!!.id in saved)saved-selected!!.id else saved+selected!!.id)},Modifier.padding(padding))
-   else when(tab){0->Explore(query,{query=it},category,{category=it},saved,{onSaved(it)}, {selected=it},Modifier.padding(padding));1->MapScreen(saved,{onSaved(it)},{selected=it},Modifier.padding(padding));2->PlaceList(places.filter{it.id in saved},saved,{onSaved(it)},{selected=it},Modifier.padding(padding),empty="Seus locais salvos aparecem aqui.");else->Profile(saved.size,Modifier.padding(padding))}
-  }
- }
+class MainActivity : ComponentActivity() {
+    override fun onCreate(savedInstanceState: Bundle?) {
+        super.onCreate(savedInstanceState)
+        setContent { FirebaseGate() }
+    }
 }
 
-@Composable private fun Explore(query:String,onQuery:(String)->Unit,category:String,onCategory:(String)->Unit,saved:Set<String>,onSaved:(Set<String>)->Unit,onOpen:(Place)->Unit,modifier:Modifier){
- val filtered=places.filter{(category=="Todos"||it.category==category)&&(query.isBlank()||it.name.contains(query,true)||it.address.contains(query,true))}
+@Composable
+private fun FirebaseGate() {
+    val auth = remember { FirebaseAuth.getInstance() }
+    val db = remember { FirebaseFirestore.getInstance() }
+    var user by remember { mutableStateOf(auth.currentUser) }
+
+    DisposableEffect(auth) {
+        val listener = FirebaseAuth.AuthStateListener { firebaseAuth ->
+            user = firebaseAuth.currentUser
+        }
+        auth.addAuthStateListener(listener)
+        onDispose { auth.removeAuthStateListener(listener) }
+    }
+
+    val signedInUser = user
+    if (signedInUser == null) AuthScreen(auth)
+    else AuthenticatedApp(signedInUser, auth, db)
+}
+
+@Composable
+private fun AuthenticatedApp(user: FirebaseUser, auth: FirebaseAuth, db: FirebaseFirestore) {
+    var visiblePlaces by remember { mutableStateOf(places) }
+    var favoriteIds by remember(user.uid) { mutableStateOf(emptySet<String>()) }
+
+    DisposableEffect(user.uid) {
+        val profile = mapOf(
+            "name" to (user.displayName ?: ""),
+            "email" to (user.email ?: ""),
+            "photoUrl" to (user.photoUrl?.toString() ?: ""),
+            "lastLoginAt" to FieldValue.serverTimestamp(),
+        )
+        db.collection("users").document(user.uid).set(profile, SetOptions.merge())
+
+        val placesListener = db.collection("tourist_spots")
+            .addSnapshotListener { snapshot, error ->
+                if (error == null && snapshot != null) {
+                    val stored = snapshot.documents
+                        .filter { it.getBoolean("isActive") != false }
+                        .map { document -> placeFromDocument(document) }
+                    val storedIds = stored.map { it.id }.toSet()
+                    visiblePlaces = stored + places.filterNot { it.id in storedIds }
+                }
+            }
+        val favoritesListener = db.collection("users")
+            .document(user.uid)
+            .collection("favorites")
+            .addSnapshotListener { snapshot, error ->
+                if (error == null && snapshot != null) {
+                    favoriteIds = snapshot.documents.map { it.id }.toSet()
+                }
+            }
+
+        onDispose {
+            placesListener.remove()
+            favoritesListener.remove()
+        }
+    }
+
+    fun updateFavorites(nextIds: Set<String>) {
+        val collection = db.collection("users").document(user.uid).collection("favorites")
+        (nextIds - favoriteIds).forEach { id ->
+            visiblePlaces.firstOrNull { it.id == id }?.let { place ->
+                collection.document(id).set(
+                    mapOf(
+                        "name" to place.name,
+                        "category" to place.category,
+                        "address" to place.address,
+                        "description" to place.description,
+                        "openingHours" to place.hours,
+                        "entryFee" to place.fee,
+                        "latitude" to place.lat,
+                        "longitude" to place.lng,
+                        "createdAt" to FieldValue.serverTimestamp(),
+                    ),
+                )
+            }
+        }
+        (favoriteIds - nextIds).forEach { id -> collection.document(id).delete() }
+    }
+
+    ExploreApp(
+        user = user,
+        spots = visiblePlaces,
+        saved = favoriteIds,
+        onSaved = ::updateFavorites,
+        onSignOut = { auth.signOut() },
+    )
+}
+
+private fun placeFromDocument(document: com.google.firebase.firestore.DocumentSnapshot): Place {
+    val fallback = places.firstOrNull { it.id == document.id }
+    val geoPoint = document.getGeoPoint("location")
+    val name = document.getString("name") ?: fallback?.name ?: "Local turístico"
+    return Place(
+        id = document.id,
+        name = name,
+        category = document.getString("category")
+            ?: document.getString("categoryName")
+            ?: fallback?.category
+            ?: "Ponto turístico",
+        description = document.getString("description") ?: fallback?.description.orEmpty(),
+        address = document.getString("address") ?: fallback?.address ?: "Teresina, PI",
+        lat = document.getDouble("latitude") ?: geoPoint?.latitude ?: fallback?.lat ?: -5.09,
+        lng = document.getDouble("longitude") ?: geoPoint?.longitude ?: fallback?.lng ?: -42.81,
+        photo = fallback?.photo.orEmpty(),
+        hours = document.getString("openingHours") ?: fallback?.hours ?: "Consulte o local",
+        fee = document.getString("entryFee") ?: fallback?.fee ?: "Consulte o local",
+        featured = document.getBoolean("isFeatured") ?: fallback?.featured ?: false,
+    )
+}
+
+@OptIn(ExperimentalMaterial3Api::class)
+@Composable
+private fun ExploreApp(
+    user: FirebaseUser,
+    spots: List<Place>,
+    saved: Set<String>,
+    onSaved: (Set<String>) -> Unit,
+    onSignOut: () -> Unit,
+) {
+    var tab by remember { mutableIntStateOf(0) }
+    var selected by remember { mutableStateOf<Place?>(null) }
+    var query by remember { mutableStateOf("") }
+    var category by remember { mutableStateOf("Todos") }
+
+    MaterialTheme(colorScheme = lightColorScheme(primary = Purple, background = Canvas, surface = Color.White, onBackground = Ink, onSurface = Ink)) {
+        Scaffold(
+            containerColor = Canvas,
+            topBar = {
+                if (selected == null) {
+                    TopAppBar(
+                        title = {
+                            Column {
+                                Text("Explore Teresina", fontWeight = FontWeight.Bold)
+                                Text("Guia turístico · Piauí", style = MaterialTheme.typography.labelMedium, color = Color.Gray)
+                            }
+                        },
+                        colors = TopAppBarDefaults.topAppBarColors(containerColor = Canvas),
+                    )
+                } else {
+                    TopAppBar(
+                        title = { Text(selected!!.name, maxLines = 1, overflow = TextOverflow.Ellipsis) },
+                        navigationIcon = { IconButton(onClick = { selected = null }) { Icon(Icons.Default.ArrowBack, "Voltar") } },
+                    )
+                }
+            },
+            bottomBar = {
+                NavigationBar(containerColor = Color.White) {
+                    listOf(Icons.Default.Explore to "Explorar", Icons.Default.Map to "Mapa", Icons.Default.Favorite to "Salvos", Icons.Default.Person to "Perfil")
+                        .forEachIndexed { index, item ->
+                            NavigationBarItem(
+                                selected = tab == index,
+                                onClick = { selected = null; tab = index },
+                                icon = { Icon(item.first, null) },
+                                label = { Text(item.second) },
+                            )
+                        }
+                }
+            },
+        ) { padding ->
+            val contentModifier = Modifier.padding(padding)
+            if (selected != null) {
+                val place = selected!!
+                Detail(place, place.id in saved, { onSaved(if (place.id in saved) saved - place.id else saved + place.id) }, contentModifier)
+            } else {
+                when (tab) {
+                    0 -> Explore(spots, query, { query = it }, category, { category = it }, saved, onSaved, { selected = it }, contentModifier)
+                    1 -> MapScreen(spots, { selected = it }, contentModifier)
+                    2 -> PlaceList(spots.filter { it.id in saved }, saved, onSaved, { selected = it }, contentModifier, empty = "Seus locais salvos aparecem aqui.")
+                    else -> Profile(user, saved.size, onSignOut, contentModifier)
+                }
+            }
+        }
+    }
+}
+
+@Composable private fun Explore(spots:List<Place>,query:String,onQuery:(String)->Unit,category:String,onCategory:(String)->Unit,saved:Set<String>,onSaved:(Set<String>)->Unit,onOpen:(Place)->Unit,modifier:Modifier){
+ val filtered=spots.filter{(category=="Todos"||it.category==category)&&(query.isBlank()||it.name.contains(query,true)||it.address.contains(query,true))}
  LazyColumn(modifier.fillMaxSize(),contentPadding=PaddingValues(18.dp),verticalArrangement=Arrangement.spacedBy(12.dp)){
   item{Text("Oi, viajante! 👋",style=MaterialTheme.typography.headlineSmall,fontWeight=FontWeight.Bold);Text("Encontre seu próximo passeio",color=Color.Gray)}
   item{OutlinedTextField(query,onQuery,modifier=Modifier.fillMaxWidth(),placeholder={Text("Buscar lugares")},leadingIcon={Icon(Icons.Default.Search,null)},shape=RoundedCornerShape(18.dp),singleLine=true)}
@@ -92,8 +267,7 @@ class MainActivity:ComponentActivity(){ override fun onCreate(savedInstanceState
 @Composable private fun Detail(place:Place,saved:Boolean,onSaved:()->Unit,modifier:Modifier){val context=LocalContext.current;LazyColumn(modifier.fillMaxSize()){item{PlaceImage(place,Modifier.fillMaxWidth().height(270.dp))};item{Column(Modifier.padding(20.dp),verticalArrangement=Arrangement.spacedBy(12.dp)){Text(place.category.uppercase(),color=Purple,fontWeight=FontWeight.Bold);Text(place.name,style=MaterialTheme.typography.headlineSmall,fontWeight=FontWeight.Bold);Text(place.description);HorizontalDivider();Text("Endereço",fontWeight=FontWeight.Bold);Text(place.address);Text("Funcionamento",fontWeight=FontWeight.Bold);Text(place.hours);Text("Entrada",fontWeight=FontWeight.Bold);Text(place.fee);Row(horizontalArrangement=Arrangement.spacedBy(10.dp)){Button(onClick=onSaved){Icon(if(saved)Icons.Default.Favorite else Icons.Default.FavoriteBorder,null);Spacer(Modifier.width(8.dp));Text(if(saved)"Salvo" else "Salvar")};OutlinedButton(onClick={val uri=Uri.parse("https://www.google.com/maps/dir/?api=1&destination=${place.lat},${place.lng}");context.startActivity(Intent(Intent.ACTION_VIEW,uri))}){Icon(Icons.Default.Directions,null);Text(" Como chegar")}}}}}}
 @Composable
 private fun MapScreen(
-    saved: Set<String>,
-    onSaved: (Set<String>) -> Unit,
+    spots: List<Place>,
     onOpen: (Place) -> Unit,
     modifier: Modifier,
 ) {
@@ -127,7 +301,7 @@ private fun MapScreen(
                 color = Color.Gray,
             )
             Spacer(Modifier.height(12.dp))
-            places.forEach { place ->
+            spots.forEach { place ->
                 TextButton(onClick = { picked = place }) { Text("• ${place.name}") }
             }
             picked?.let { place ->
@@ -140,7 +314,7 @@ private fun MapScreen(
         }
         Box(modifier.fillMaxSize()) {
             GoogleMap(Modifier.fillMaxSize(), cameraPositionState = camera) {
-                places.forEach { place ->
+                spots.forEach { place ->
                     Marker(
                         state = MarkerState(LatLng(place.lat, place.lng)),
                         title = place.name,
@@ -168,7 +342,7 @@ private fun MapScreen(
     }
 }
 @Composable
-private fun Profile(saved: Int, modifier: Modifier) {
+private fun Profile(user: FirebaseUser, saved: Int, onSignOut: () -> Unit, modifier: Modifier) {
     Column(
         modifier = modifier.fillMaxSize().padding(22.dp),
         horizontalAlignment = Alignment.CenterHorizontally,
@@ -181,10 +355,12 @@ private fun Profile(saved: Int, modifier: Modifier) {
             Icon(Icons.Default.Person, contentDescription = null, tint = Purple, modifier = Modifier.size(44.dp))
         }
         Spacer(Modifier.height(12.dp))
-        Text("Explore Teresina", style = MaterialTheme.typography.titleLarge, fontWeight = FontWeight.Bold)
-        Text("Guia turístico de Teresina, Piauí", color = Color.Gray)
+        Text(user.displayName?.ifBlank { "Explore Teresina" } ?: "Explore Teresina", style = MaterialTheme.typography.titleLarge, fontWeight = FontWeight.Bold)
+        Text(user.email.orEmpty(), color = Color.Gray)
         Spacer(Modifier.height(24.dp))
         Text("$saved locais salvos", fontWeight = FontWeight.SemiBold)
-        Text("Seus favoritos ficam armazenados neste aparelho.", color = Color.Gray)
+        Text("Seus favoritos são sincronizados com sua conta.", color = Color.Gray)
+        Spacer(Modifier.height(20.dp))
+        OutlinedButton(onClick = onSignOut) { Text("Sair da conta") }
     }
 }

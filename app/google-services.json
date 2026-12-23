@@ -12,7 +12,20 @@
           "package_name": "br.edu.ifpi.exploreteresina"
         }
       },
-      "oauth_client": [],
+      "oauth_client": [
+        {
+          "client_id": "724628343192-gqc24e6e1269fk6i24sns9i2cqkh42vh.apps.googleusercontent.com",
+          "client_type": 1,
+          "android_info": {
+            "package_name": "br.edu.ifpi.exploreteresina",
+            "certificate_hash": "94b2176a96bfbf1a9340ecb4d81e19b82767d198"
+          }
+        },
+        {
+          "client_id": "724628343192-gdqqs788t1k6nsnhvbi21cr7e1r0kqcm.apps.googleusercontent.com",
+          "client_type": 3
+        }
+      ],
       "api_key": [
         {
           "current_key": "AIzaSyAq70FnxWwsfFkvM0--k-V3dSREHSI1Rb0"
@@ -20,7 +33,12 @@
       ],
       "services": {
         "appinvite_service": {
-          "other_platform_oauth_client": []
+          "other_platform_oauth_client": [
+            {
+              "client_id": "724628343192-gdqqs788t1k6nsnhvbi21cr7e1r0kqcm.apps.googleusercontent.com",
+              "client_type": 3
+            }
+          ]
         }
       }
     }
