@@ -1,0 +1,9 @@
+# Prompt da conversão
+
+Converta o projeto `../trabalho_final_pdm` (Explore Teresina em Flutter/Dart) em um app Android nativo Kotlin nesta pasta separada. Leia `PLANO_CONVERSAO_KOTLIN.md` antes de implementar. O formulário do VibeDroid · Residência em TIC 12 pede **o link do repositório público Kotlin**. Não crie GitHub Pages nem trate APK como substituto do link do repositório.
+
+Preserve integralmente o projeto Dart e mudanças preexistentes. Use o código Dart como referência funcional e visual. Reaproveite fotos e identidade visual, mantendo `CREDITOS.md`. A pasta já contém uma primeira implementação Android Studio, Gradle Kotlin DSL e Jetpack Compose com catálogo local (21 pontos), busca, filtro, detalhe, favoritos locais, mapa, perfil e navegação inferior. Continue a partir dela, revise/complete o que faltar e não reescreva sem necessidade. Estados sem dados/chave/rede devem ser claros e a exploração básica não deve exigir Firebase.
+
+Configure a chave Maps Android via `local.properties` não versionado, com placeholder no manifesto Gradle. Documente como habilitar Maps SDK for Android e restringir a chave por pacote, certificado e API. Não reutilize nem publique credenciais do projeto original. Deixe Firebase como configuração opcional de um projeto próprio, sem falsa promessa de integração pronta.
+
+Entregue README em português com requisitos efetivos, instalação/configuração, execução no Android Studio/emulador/aparelho, build e instalação de APK, comandos para criar repositório público, commits, remote e push, além de instruções para colar a URL real do repositório no formulário. Não faça push sem autorização. Não invente resultados; execute build se o ambiente permitir e reporte erros/limitações concretos.\n
