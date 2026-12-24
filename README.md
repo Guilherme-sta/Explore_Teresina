@@ -30,10 +30,10 @@ O app usa Firebase Authentication e Cloud Firestore. Configure um projeto Fireba
 1. Registre o app Android com o pacote `br.edu.ifpi.exploreteresina`.
 2. Ative **Authentication → Sign-in method → Email/Password** e **Google**.
 3. Execute `./gradlew.bat signingReport` e cadastre a SHA-1 de debug no Firebase.
-4. Baixe o `google-services.json` do seu projeto e substitua `app/google-services.json`.
+4. Baixe o `google-services.json` do seu projeto Firebase e salve como `app/google-services.json`. Esse arquivo é ignorado pelo Git; cada clone deve usar a configuração do próprio projeto Firebase.
 5. Crie o Firestore. As regras devem permitir que a conta autenticada acesse apenas `users/{uid}` e suas subcoleções. O catálogo `tourist_spots` é lido publicamente e não recebe gravações pelo app.
 
-O app usa `users/{uid}` para perfil e `users/{uid}/favorites/{spotId}` para favoritos. Não coloque chaves privadas, contas de serviço ou credenciais administrativas no repositório.
+O app usa `users/{uid}` para perfil e `users/{uid}/favorites/{spotId}` para favoritos. A chave dentro da configuração Android do Firebase identifica o projeto e não é um segredo de autorização; proteja os dados com regras do Firestore e restrinja a chave às APIs Firebase necessárias. Nunca coloque contas de serviço, credenciais administrativas ou chaves privadas no repositório.
 
 ### Google Maps
 
@@ -69,7 +69,7 @@ Para gerar e instalar o APK de depuração no Windows PowerShell:
 
 O APK fica em `app/build/outputs/apk/debug/app-debug.apk`. Para Linux/macOS, use `./gradlew assembleDebug` e `./gradlew installDebug`.
 
-Não envie `local.properties`, arquivos de assinatura, senhas ou chaves privadas. Um clone precisa configurar Firebase e Maps com projetos próprios para ativar esses serviços.
+Não envie `local.properties`, `app/google-services.json`, arquivos de assinatura, senhas ou chaves privadas. Um clone precisa configurar Firebase e Maps com projetos próprios para ativar esses serviços.
 
 ## Documentação do projeto
 

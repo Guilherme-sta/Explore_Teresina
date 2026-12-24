@@ -20,13 +20,14 @@ Manter um aplicativo Android nativo para ajudar visitantes a descobrir pontos tu
 - `app/src/main/java/br/edu/ifpi/exploreteresina/`: telas Compose, autenticação, catálogo, mapas e perfil.
 - `app/src/main/res/drawable-nodpi/`: fotografias, logotipo e pins do mapa.
 - `app/src/main/res/mipmap-*`: ícones do aplicativo para densidades Android.
-- `app/google-services.json`: configuração cliente Firebase do app.
+- `app/google-services.json`: configuração local do Firebase; ignorada pelo Git e fornecida por cada clone.
 - `README.md`: instalação, configuração local e uso.
 
 ## Configuração e segurança
 
 - Usar JDK 21 e Android SDK Platform 36.
 - Manter a chave Maps local em `local.properties`, ignorado pelo Git; restringir por pacote, assinatura e API.
+- Manter `app/google-services.json` local e ignorado pelo Git; cada clone usa seu projeto Firebase. A chave Firebase de cliente é pública por design e não substitui regras de segurança.
 - Proteger perfis e favoritos pelas regras do Firestore, limitando cada conta ao documento `users/{uid}` e suas subcoleções.
 - Não versionar chaves privadas, credenciais administrativas nem arquivos de assinatura.
 
